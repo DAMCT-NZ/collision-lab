@@ -1,0 +1,231 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two Object Collision Lab</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:#f1f5f9;
+font-family:Arial,sans-serif;padding:20px}
+main{max-width:850px;margin:auto}
+h1{text-align:center;color:#60a5fa}
+.subtitle{text-align:center;color:#aab8ca}
+.panel{background:#1e293b;border-radius:14px;padding:18px;
+margin:15px 0}
+.objects{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.blue{border-top:4px solid #38bdf8}
+.red{border-top:4px solid #fb7185}
+label{display:flex;justify-content:space-between;
+margin:15px 0 7px}
+input[type=range]{width:100%;accent-color:#60a5fa}
+select,button{padding:12px;border-radius:8px;
+border:0;font-size:15px}
+select{background:#334155;color:white;width:100%}
+button{cursor:pointer;font-weight:bold}
+.controls{display:flex;gap:10px;flex-wrap:wrap}
+.play{background:#2563eb;color:white;flex:1}
+.reset{background:#475569;color:white}
+canvas{width:100%;background:#0b1220;
+border-radius:12px;display:block}
+.results{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.result{background:#334155;border-radius:9px;padding:13px}
+.value{font-size:23px;font-weight:bold;color:#67e8f9}
+small{color:#aab8ca}
+@media(max-width:550px){.objects{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>⚡ Collision Lab</h1>
+<p class="subtitle">Experiment with mass, speed and momentum!</p>
+
+<div class="panel objects">
+ <section class="blue">
+  <h2>🔵 Object A</h2>
+  <label>Mass <b id="m1v">5 kg</b></label>
+  <input id="m1" type="range" min="1" max="20" value="5">
+  <label>Velocity <b id="v1v">3 m/s</b></label>
+  <input id="v1" type="range" min="-10" max="10" value="3">
+ </section>
+ <section class="red">
+  <h2>🔴 Object B</h2>
+  <label>Mass <b id="m2v">10 kg</b></label>
+  <input id="m2" type="range" min="1" max="20" value="10">
+  <label>Velocity <b id="v2v">-3 m/s</b></label>
+  <input id="v2" type="range" min="-10" max="10" value="-3">
+ </section>
+</div>
+
+<div class="panel">
+ <h3>Collision settings</h3>
+ <label>Collision type</label>
+ <select id="mode">
+  <option value="1">Elastic (objects bounce)</option>
+  <option value="0">Perfectly inelastic (objects stick)</option>
+  <option value="0.5">Partially inelastic</option>
+ </select>
+</div>
+
+<div class="panel">
+ <h3>Simulation</h3>
+ <canvas id="scene" width="800" height="220"></canvas>
+ <br>
+ <div class="controls">
+  <button class="play" id="play">▶ Start collision</button>
+  <button class="reset" id="reset">↻ Reset</button>
+ </div>
+ <p id="status">Ready! Press Start collision to begin.</p>
+</div>
+
+<div class="panel">
+ <h3>Momentum before collision</h3>
+ <div class="results">
+  <div class="result">Object A<br><span class="value" id="p1">15</span><br><small>kg m/s</small></div>
+  <div class="result">Object B<br><span class="value" id="p2">-30</span><br><small>kg m/s</small></div>
+ </div>
+ <p>Total momentum: <b id="before">-15 kg m/s</b></p>
+</div>
+
+<div class="panel">
+ <h3>After collision</h3>
+ <div class="results">
+  <div class="result">Object A<br><span class="value" id="after1">—</span><br><small>m/s</small></div>
+  <div class="result">Object B<br><span class="value" id="after2">—</span><br><small>m/s</small></div>
+ </div>
+ <p>Total momentum: <b id="afterP">—</b></p>
+ <p id="conservation">Run the simulation to see the results.</p>
+</div>
+
+<div class="panel">
+ <h3>🎯 Challenge</h3>
+ <p>Can you make Object A move backwards after the collision?</p>
+ <p>Try changing the masses and speeds to discover what happens!</p>
+</div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const canvas=$("scene"),ctx=canvas.getContext("2d");
+let x1=110,x2=690,v1=3,v2=-3;
+let m1=5,m2=10,r1=24,r2=32;
+let running=false,collided=false,frame=0;
+let initial1=3,initial2=-3;
+let last=0,raf=0;
+
+function values(){
+ m1=+$("m1").value;m2=+$("m2").value;
+ initial1=+$("v1").value;initial2=+$("v2").value;
+ $("m1v").textContent=m1+" kg";
+ $("m2v").textContent=m2+" kg";
+ $("v1v").textContent=initial1+" m/s";
+ $("v2v").textContent=initial2+" m/s";
+ r1=15+m1*2.2;r2=15+m2*2.2;
+ $("p1").textContent=(m1*initial1).toFixed(1);
+ $("p2").textContent=(m2*initial2).toFixed(1);
+ $("before").textContent=(m1*initial1+m2*initial2).toFixed(1)+" kg m/s";
+ draw();
+}
+function draw(){
+ ctx.clearRect(0,0,800,220);
+ ctx.strokeStyle="#475569";ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(20,165);ctx.lineTo(780,165);ctx.stroke();
+ ctx.fillStyle="#94a3b8";ctx.font="13px Arial";
+ ctx.fillText("LEFT",20,190);ctx.fillText("RIGHT",735,190);
+ function ball(x,r,color,label){
+  ctx.beginPath();ctx.arc(x,115,r,0,Math.PI*2);
+  ctx.fillStyle=color;ctx.fill();
+  ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle="white";ctx.font="bold 16px Arial";
+  ctx.textAlign="center";ctx.fillText(label,x,120);
+ }
+ ball(x1,r1,"#0ea5e9","A");
+ ball(x2,r2,"#f43f5e","B");
+ ctx.textAlign="left";
+ if(collided){
+  ctx.fillStyle="#67e8f9";ctx.fillText("COLLISION!",350,30);
+ }
+}
+function reset(){
+ cancelAnimationFrame(raf);
+ running=false;collided=false;
+ x1=110;x2=690;v1=initial1;v2=initial2;
+ $("play").textContent="▶ Start collision";
+ $("status").textContent="Ready! Press Start collision to begin.";
+ $("after1").textContent="—";$("after2").textContent="—";
+ $("afterP").textContent="—";
+ $("conservation").textContent="Run the simulation to see the results.";
+ draw();
+}
+function collide(){
+ const e=+$("mode").value;
+ const old1=v1,old2=v2;
+ const new1=(m1*old1+m2*old2-m2*e*(old1-old2))/(m1+m2);
+ const new2=(m1*old1+m2*old2+m1*e*(old1-old2))/(m1+m2);
+ v1=new1;v2=new2;
+ collided=true;
+ $("after1").textContent=v1.toFixed(2);
+ $("after2").textContent=v2.toFixed(2);
+ const p=m1*v1+m2*v2;
+ $("afterP").textContent=p.toFixed(2)+" kg m/s";
+ $("conservation").textContent=
+ "Momentum conserved! Before: "+
+ (m1*initial1+m2*initial2).toFixed(2)+
+ " | After: "+p.toFixed(2);
+ $("status").textContent=e===1?
+ "💥 Elastic collision! Both objects bounce.":
+ e===0?"💥 Perfectly inelastic collision! Objects stick together.":
+ "💥 Partially inelastic collision!";
+ if(e===0){
+  const common=(m1*v1+m2*v2)/(m1+m2);
+  v1=common;v2=common;
+ }
+}
+function animate(t){
+ if(!running)return;
+ const dt=Math.min((t-last)/16.67,2);
+ last=t;
+ x1+=v1*dt*1.5;
+ x2+=v2*dt*1.5;
+ if(!collided && x1+r1>=x2-r2){
+  const approaching=v1>v2;
+  if(approaching){
+   const mid=(x1+x2)/2;
+   x1=mid-r1;x2=mid+r2;
+   collide();
+  }
+ }
+ if(collided && x1+r1>x2-r2 && v1>v2){
+  const mid=(x1+x2)/2;
+  x1=mid-r1;x2=mid+r2;
+ }
+ if(x1<r1 || x2>800-r2){
+  running=false;
+  $("play").textContent="▶ Start collision";
+  $("status").textContent+=" Simulation finished.";
+ }
+ draw();
+ if(running)raf=requestAnimationFrame(animate);
+}
+$("play").onclick=()=>{
+ if(running){
+  running=false;cancelAnimationFrame(raf);
+  $("play").textContent="▶ Resume";
+ }else{
+  if(collided || frame===0){
+   if(collided)reset();
+  }
+  running=true;last=performance.now();
+  $("play").textContent="Ⅱ Pause";
+  raf=requestAnimationFrame(animate);
+ }
+};
+$("reset").onclick=reset;
+["m1","m2","v1","v2","mode"].forEach(id=>{
+ $(id).addEventListener("input",()=>{values();reset()});
+});
+values();reset();
+</script>
+</body>
+</html>
